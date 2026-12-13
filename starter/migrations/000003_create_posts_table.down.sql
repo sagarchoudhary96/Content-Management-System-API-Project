@@ -1,3 +1,9 @@
--- TODO: Drop post_media junction table first (due to foreign key constraints)
+-- This migration drops the post_media junction table, posts table, and related indexes
 
--- TODO: Drop posts table after post_media is removed
+DROP INDEX IF EXISTS idx_post_media_media_id;
+DROP TABLE IF EXISTS post_media;
+
+DROP INDEX IF EXISTS idx_posts_author;
+DROP INDEX IF EXISTS idx_posts_title;
+DROP TABLE IF EXISTS posts;
+
