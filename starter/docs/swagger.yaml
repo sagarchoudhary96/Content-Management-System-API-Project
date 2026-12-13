@@ -1,0 +1,531 @@
+basePath: /api/v1
+definitions:
+  controllers.PostInput:
+    properties:
+      author:
+        example: Admin
+        type: string
+      content:
+        example: Post content
+        type: string
+      media:
+        items:
+          $ref: '#/definitions/controllers.PostMediaInput'
+        type: array
+      title:
+        example: First Post
+        type: string
+    required:
+    - content
+    - title
+    type: object
+  controllers.PostMediaInput:
+    properties:
+      id:
+        example: 1
+        type: integer
+      type:
+        example: image
+        type: string
+      url:
+        example: http://example.com/image.jpg
+        type: string
+    type: object
+  models.Media:
+    properties:
+      created_at:
+        description: CreatedAt field as time.Time with gorm tag for automatic timestamp
+          on creation and json tag
+        type: string
+      id:
+        description: ID field as uint with gorm tag for primary key and json tag
+        type: integer
+      type:
+        description: Type field as string with gorm tag for size limit (50) and json
+          tag and binding tag to make it required
+        type: string
+      updated_at:
+        description: UpdatedAt field as time.Time with gorm tag for automatic timestamp
+          on updates and json tag
+        type: string
+      url:
+        description: URL field as string with gorm tag for size limit (255) and not
+          null constraint and json tag and binding tag to make it required
+        type: string
+    required:
+    - type
+    - url
+    type: object
+  models.Page:
+    properties:
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      title:
+        type: string
+      updated_at:
+        type: string
+    required:
+    - content
+    - title
+    type: object
+  models.Post:
+    properties:
+      author:
+        type: string
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      media:
+        items:
+          $ref: '#/definitions/models.Media'
+        type: array
+      title:
+        type: string
+      updated_at:
+        type: string
+    required:
+    - content
+    - title
+    type: object
+  utils.HTTPError:
+    properties:
+      code:
+        example: 400
+        type: integer
+      message:
+        example: Invalid input
+        type: string
+    type: object
+  utils.MessageResponse:
+    properties:
+      message:
+        example: Media deleted
+        type: string
+    type: object
+host: localhost:8080
+info:
+  contact: {}
+  description: This is a backend API for a Content Management System (CMS).
+  title: CMS Backend API
+  version: "1.0"
+paths:
+  /media:
+    get:
+      description: Retrieve all media items
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Media'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: List all media
+      tags:
+      - media
+    post:
+      consumes:
+      - application/json
+      description: Create a new media record with URL and type
+      parameters:
+      - description: Media payload
+        in: body
+        name: media
+        required: true
+        schema:
+          $ref: '#/definitions/models.Media'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Media'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: Create media
+      tags:
+      - media
+  /media/{id}:
+    delete:
+      description: Delete a media record by ID
+      parameters:
+      - description: Media ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: Delete media
+      tags:
+      - media
+    get:
+      description: Retrieve a single media item by its ID
+      parameters:
+      - description: Media ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Media'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: Get media by ID
+      tags:
+      - media
+  /pages:
+    get:
+      description: Retrieve all CMS pages
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Page'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: List all pages
+      tags:
+      - pages
+    post:
+      consumes:
+      - application/json
+      description: Create a new CMS page with title and content
+      parameters:
+      - description: Page payload
+        in: body
+        name: page
+        required: true
+        schema:
+          $ref: '#/definitions/models.Page'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Page'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: Create a new page
+      tags:
+      - pages
+  /pages/{id}:
+    delete:
+      description: Delete a CMS page by ID
+      parameters:
+      - description: Page ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: Delete a page
+      tags:
+      - pages
+    get:
+      description: Retrieve a single CMS page by its ID
+      parameters:
+      - description: Page ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Page'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: Get a page by ID
+      tags:
+      - pages
+    put:
+      consumes:
+      - application/json
+      description: Update an existing CMS page by ID
+      parameters:
+      - description: Page ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Updated page payload
+        in: body
+        name: page
+        required: true
+        schema:
+          $ref: '#/definitions/models.Page'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Page'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: Update a page
+      tags:
+      - pages
+  /posts:
+    get:
+      description: Retrieve all blog posts, optionally filtered by title and/or author
+      parameters:
+      - description: Filter posts by title (case-insensitive substring)
+        in: query
+        name: title
+        type: string
+      - description: Filter posts by exact author
+        in: query
+        name: author
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Post'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: List all posts
+      tags:
+      - posts
+    post:
+      consumes:
+      - application/json
+      description: Create a new blog post with optional author and media associations
+      parameters:
+      - description: Post payload
+        in: body
+        name: post
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.PostInput'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Post'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: Create a new post
+      tags:
+      - posts
+  /posts/{id}:
+    delete:
+      description: Delete a blog post and its media associations by ID
+      parameters:
+      - description: Post ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: Delete a post
+      tags:
+      - posts
+    get:
+      description: Retrieve a single blog post with its associated media by ID
+      parameters:
+      - description: Post ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Post'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: Get a post by ID
+      tags:
+      - posts
+    put:
+      consumes:
+      - application/json
+      description: Update an existing blog post and optionally replace its media associations
+      parameters:
+      - description: Post ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Updated post payload
+        in: body
+        name: post
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.PostInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Post'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.HTTPError'
+      summary: Update a post
+      tags:
+      - posts
+swagger: "2.0"
