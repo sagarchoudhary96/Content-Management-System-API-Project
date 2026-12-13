@@ -1,56 +1,44 @@
 package routes
 
 import (
+	"cms-backend/controllers"
+	_ "cms-backend/docs"
+
 	"github.com/gin-gonic/gin"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 	"gorm.io/gorm"
 )
 
-// TODO: Import required packages:
-// - controllers package for route handlers
-// - gin-gonic/gin for web framework
-// - gorm.io/gorm for database type
-
-// InitializeRoutes sets up all API routes
+// InitializeRoutes sets up all API routes and Swagger documentation endpoint.
 func InitializeRoutes(router *gin.Engine, db *gorm.DB) {
-    // TODO: Add database middleware that:
-    // 1. Creates a middleware function that accepts a gin.Context parameter
-    // 2. Uses router.Use() to register the middleware
-    // 3. Inside the middleware:
-    //    - Stores the db instance in the context using a "db" key
-    //    - Calls Next() to continue to the next handler
-    
-    // TODO: Create API version group that:
-    // 1. Uses router.Group() to create a new route group
-    // 2. Sets the group prefix to "/api/v1"
-    // 3. Stores the group in a variable for adding routes
-    // Hint: This will be used to prefix all API routes
-    
-    // TODO: Within the api group, add the following route groups:
-    {
-        // TODO: Page Routes
-        // GET    /api/v1/pages      - List all pages
-        // GET    /api/v1/pages/:id  - Get single page
-        // POST   /api/v1/pages      - Create new page
-        // PUT    /api/v1/pages/:id  - Update existing page
-        // DELETE /api/v1/pages/:id  - Delete page
-        // Example:
-        // api.GET("/pages", controllers.GetPages)
-        
-        // TODO: Post Routes
-        // GET    /api/v1/posts      - List all posts
-        // GET    /api/v1/posts/:id  - Get single post
-        // POST   /api/v1/posts      - Create new post
-        // PUT    /api/v1/posts/:id  - Update existing post
-        // DELETE /api/v1/posts/:id  - Delete post
-        // Example:
-        // api.GET("/posts", controllers.GetPosts)
-        
-        // TODO: Media Routes
-        // GET    /api/v1/media      - List all media
-        // GET    /api/v1/media/:id  - Get single media
-        // POST   /api/v1/media      - Upload new media
-        // DELETE /api/v1/media/:id  - Delete media
-        // Example:
-        // api.GET("/media", controllers.GetMedia)
-    }
+	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+
+	router.Use(func(c *gin.Context) {
+		c.Set("db", db)
+		c.Next()
+	})
+
+	api := router.Group("/api/v1")
+	{
+		// Page routes
+		api.GET("/pages", controllers.GetPages)
+		api.GET("/pages/:id", controllers.GetPage)
+		api.POST("/pages", controllers.CreatePage)
+		api.PUT("/pages/:id", controllers.UpdatePage)
+		api.DELETE("/pages/:id", controllers.DeletePage)
+
+		// Post routes
+		api.GET("/posts", controllers.GetPosts)
+		api.GET("/posts/:id", controllers.GetPost)
+		api.POST("/posts", controllers.CreatePost)
+		api.PUT("/posts/:id", controllers.UpdatePost)
+		api.DELETE("/posts/:id", controllers.DeletePost)
+
+		// Media routes
+		api.GET("/media", controllers.GetMedia)
+		api.GET("/media/:id", controllers.GetMediaByID)
+		api.POST("/media", controllers.CreateMedia)
+		api.DELETE("/media/:id", controllers.DeleteMedia)
+	}
 }
