@@ -3,56 +3,31 @@ package integration
 import (
 	"cms-backend/models"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
-// TODO: Import required packages for:
-// - JSON handling
-// - HTTP testing
-// - Your application models
-// - Testing package
-
-/*
-MEDIA INTEGRATION TESTS
-
-These tests verify the complete flow of media operations through the API.
-Each test should:
-1. Start with a clean database state
-2. Perform API operations
-3. Verify the responses
-4. Check database state if needed
-*/
-
 func TestMediaIntegration(t *testing.T) {
-	//TODO: Implement TestMediaIntegration
-    // STEP 1: Clear Database
-    // - Clear all tables before starting tests
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
+
 	clearTables()
 
+	var createdID uint
+
 	t.Run("Create Media", func(t *testing.T) {
-		//TODO: Implement test logic
-        // STEP 1: Prepare Test Data
-        // - Create JSON body with:
-        //   * URL (e.g., "http://example.com/test.jpg")
-        //   * Type (e.g., "image")
 		body := `{
 			"url": "http://example.com/test.jpg",
 			"type": "image"
 		}`
 
-		// STEP 2: Create HTTP Request
-		// - Create POST request to /api/v1/media
-		// - Set Content-Type header
-		// - Add request body	
-		req := httptest.NewRequest("POST", "/api/v1/media", strings.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/media", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 
-		// STEP 3: Execute Request
-		// - Create response recorder
-		// - Send request through router
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
 
@@ -60,66 +35,105 @@ func TestMediaIntegration(t *testing.T) {
 			t.Fatalf("Expected status 201, got %d: %s", w.Code, w.Body.String())
 		}
 
-		// STEP 4: Verify Response
-		// - Check status code (should be 201 Created)
-		// - Parse response JSON
-		// - Verify media properties (URL, type)
-		// - Handle any parsing errors
 		var response models.Media
 		if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
 			t.Fatalf("Failed to unmarshal response: %v", err)
 		}
 
+		if response.ID == 0 {
+			t.Errorf("Expected non-zero media ID")
+		}
 		if response.URL != "http://example.com/test.jpg" {
 			t.Errorf("Expected URL 'http://example.com/test.jpg', got %s", response.URL)
 		}
+		if response.Type != "image" {
+			t.Errorf("Expected Type 'image', got %s", response.Type)
+		}
+		createdID = response.ID
 	})
 
-    t.Run("Get All Media", func(t *testing.T) {
-		//TODO: Implement test logic
-        // STEP 1: Setup Test Data
-        // - Create test media entries if needed
-        
-        // STEP 2: Create HTTP Request
-        // - Create GET request to /api/v1/media
-        
-        // STEP 3: Execute Request
-        // - Create response recorder
-        // - Send request through router
-        
-        // STEP 4: Verify Response
-        // - Check status code (should be 200 OK)
-        // - Parse response JSON array
-        // - Verify media list properties
-        // - Check number of items
-    })
+	t.Run("Get All Media", func(t *testing.T) {
+		body := `{
+			"url": "http://example.com/video.mp4",
+			"type": "video"
+		}`
+		createReq := httptest.NewRequest(http.MethodPost, "/api/v1/media", strings.NewReader(body))
+		createReq.Header.Set("Content-Type", "application/json")
+		cw := httptest.NewRecorder()
+		router.ServeHTTP(cw, createReq)
+		if cw.Code != http.StatusCreated {
+			t.Fatalf("Failed to seed second media, status: %d: %s", cw.Code, cw.Body.String())
+		}
 
-    // TODO: Additional test cases to consider:
-    // - Get single media by ID
-    // - Create media with invalid data
-    // - Delete media
-    // - Create media with duplicate URL
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/media", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("Expected status 200, got %d: %s", w.Code, w.Body.String())
+		}
+
+		var response []models.Media
+		if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+			t.Fatalf("Failed to unmarshal response: %v", err)
+		}
+
+		if len(response) != 2 {
+			t.Fatalf("Expected 2 media items, got %d", len(response))
+		}
+		if response[0].URL != "http://example.com/test.jpg" {
+			t.Errorf("Expected first media URL 'http://example.com/test.jpg', got %s", response[0].URL)
+		}
+		if response[1].URL != "http://example.com/video.mp4" {
+			t.Errorf("Expected second media URL 'http://example.com/video.mp4', got %s", response[1].URL)
+		}
+	})
+
+	t.Run("Get Media by ID", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/media/%d", createdID), nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("Expected status 200, got %d: %s", w.Code, w.Body.String())
+		}
+
+		var response models.Media
+		if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+			t.Fatalf("Failed to unmarshal response: %v", err)
+		}
+		if response.ID != createdID {
+			t.Errorf("Expected ID %d, got %d", createdID, response.ID)
+		}
+	})
+
+	t.Run("Create Media with Invalid Data", func(t *testing.T) {
+		body := `{"url": "http://example.com/missing-type.jpg"}`
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/media", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("Expected status 400, got %d: %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("Delete Media", func(t *testing.T) {
+		delReq := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/v1/media/%d", createdID), nil)
+		dw := httptest.NewRecorder()
+		router.ServeHTTP(dw, delReq)
+
+		if dw.Code != http.StatusOK {
+			t.Fatalf("Expected status 200, got %d: %s", dw.Code, dw.Body.String())
+		}
+
+		getReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/media/%d", createdID), nil)
+		gw := httptest.NewRecorder()
+		router.ServeHTTP(gw, getReq)
+
+		if gw.Code != http.StatusNotFound {
+			t.Fatalf("Expected status 404 after deletion, got %d", gw.Code)
+		}
+	})
 }
-
-/*
-TESTING HINTS:
-1. Request Creation:
-   - Use httptest.NewRequest for creating requests
-   - Remember to set Content-Type for POST requests
-   - Use strings.NewReader for request bodies
-
-2. Response Handling:
-   - Use httptest.NewRecorder for capturing responses
-   - Parse JSON responses carefully
-   - Check both status codes and response bodies
-
-3. Test Data:
-   - Use meaningful test data
-   - Clean up between tests
-   - Consider edge cases
-
-4. Error Cases:
-   - Test invalid inputs
-   - Test missing required fields
-   - Test invalid content types
-*/
