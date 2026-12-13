@@ -9,7 +9,16 @@ import (
 	"gorm.io/gorm"
 )
 
-// GetPosts retrieves all posts with optional filtering
+// GetPosts retrieves all posts with optional filtering.
+// @Summary List all posts
+// @Description Retrieve all blog posts, optionally filtered by title and/or author
+// @Tags posts
+// @Produce json
+// @Param title query string false "Filter posts by title (case-insensitive substring)"
+// @Param author query string false "Filter posts by exact author"
+// @Success 200 {array} models.Post
+// @Failure 500 {object} utils.HTTPError
+// @Router /posts [get]
 func GetPosts(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 	var posts []models.Post
@@ -36,94 +45,192 @@ func GetPosts(c *gin.Context) {
 	c.JSON(http.StatusOK, posts)
 }
 
-// GetPost retrieves a specific post by ID
+// GetPost retrieves a specific post by ID.
+// @Summary Get a post by ID
+// @Description Retrieve a single blog post with its associated media by ID
+// @Tags posts
+// @Produce json
+// @Param id path int true "Post ID"
+// @Success 200 {object} models.Post
+// @Failure 400 {object} utils.HTTPError
+// @Failure 404 {object} utils.HTTPError
+// @Failure 500 {object} utils.HTTPError
+// @Router /posts/{id} [get]
 func GetPost(c *gin.Context) {
-    // TODO: Get database connection
-    // Get database instance from Gin context
-    
-    // TODO: Handle ID parameter
-    // 1. Get the ID from URL parameter
-      // Example: /api/posts/123
-    
-    // 2. Convert string ID to uint
+	db := c.MustGet("db").(*gorm.DB)
 
+	id, ok := parseIDParam(c)
+	if !ok {
+		return
+	}
 
-    // TODO: Retrieve post from database
-    // 1. Define post variable and query database
+	var post models.Post
+	if err := db.Preload("Media").First(&post, id).Error; err != nil {
+		respondFindError(c, err, "Post not found")
+		return
+	}
 
-    // 2. Return the post
+	c.JSON(http.StatusOK, post)
 }
 
-// CreatePost creates a new post
+// PostMediaInput represents a media reference attached to a post request.
+type PostMediaInput struct {
+	ID   uint   `json:"id" example:"1"`
+	URL  string `json:"url,omitempty" example:"http://example.com/image.jpg"`
+	Type string `json:"type,omitempty" example:"image"`
+}
+
+// PostInput represents the JSON request body for creating or updating a post.
+type PostInput struct {
+	Title   string           `json:"title" binding:"required" example:"First Post"`
+	Content string           `json:"content" binding:"required" example:"Post content"`
+	Author  string           `json:"author" example:"Admin"`
+	Media   []PostMediaInput `json:"media"`
+}
+
+func toMediaModels(items []PostMediaInput) []models.Media {
+	if items == nil {
+		return nil
+	}
+	media := make([]models.Media, len(items))
+	for i, m := range items {
+		media[i] = models.Media{
+			ID:   m.ID,
+			URL:  m.URL,
+			Type: m.Type,
+		}
+	}
+	return media
+}
+
+// CreatePost creates a new post.
+// @Summary Create a new post
+// @Description Create a new blog post with optional author and media associations
+// @Tags posts
+// @Accept json
+// @Produce json
+// @Param post body PostInput true "Post payload"
+// @Success 201 {object} models.Post
+// @Failure 400 {object} utils.HTTPError
+// @Failure 500 {object} utils.HTTPError
+// @Router /posts [post]
 func CreatePost(c *gin.Context) {
-    // TODO: Get database connection
-    // Get database instance from Gin context
-    
-    // TODO: Parse and validate input
-    // 1. Define post variable to store incoming data
-    
-    // 2. Parse JSON request body into post struct
+	db := c.MustGet("db").(*gorm.DB)
 
-    // TODO: Validate required fields
-    // Validate required fields
+	var input PostInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, utils.HTTPError{
+			Code:    http.StatusBadRequest,
+			Message: err.Error(),
+		})
+		return
+	}
 
-    // TODO: Create post in database
-    // 1. Start database transaction
-    
-    // 2. Create the post
+	post := models.Post{
+		Title:   input.Title,
+		Content: input.Content,
+		Author:  input.Author,
+		Media:   toMediaModels(input.Media),
+	}
 
-    // 3. Commit transaction
+	if !execInTx(c, db, func(tx *gorm.DB) error {
+		if len(post.Media) > 0 {
+			// Associate existing media records by ID without overwriting them.
+			return tx.Omit("Media.*").Create(&post).Error
+		}
+		return tx.Create(&post).Error
+	}) {
+		return
+	}
 
-    // 4. Return created post
+	c.JSON(http.StatusCreated, post)
 }
 
-// UpdatePost updates an existing post
+// UpdatePost updates an existing post.
+// @Summary Update a post
+// @Description Update an existing blog post and optionally replace its media associations
+// @Tags posts
+// @Accept json
+// @Produce json
+// @Param id path int true "Post ID"
+// @Param post body PostInput true "Updated post payload"
+// @Success 200 {object} models.Post
+// @Failure 400 {object} utils.HTTPError
+// @Failure 404 {object} utils.HTTPError
+// @Failure 500 {object} utils.HTTPError
+// @Router /posts/{id} [put]
 func UpdatePost(c *gin.Context) {
-    // TODO: Get database connection
-    // Get database instance from Gin context
-    
-    // TODO: Parse and validate ID
-    // Get ID from URL parameter
-      // Example: /api/posts/123
+	db := c.MustGet("db").(*gorm.DB)
 
-    // TODO: Check if post exists
-    // Find existing post
+	id, ok := parseIDParam(c)
+	if !ok {
+		return
+	}
 
-    // TODO: Parse and validate update data
-    // Define variable for update input
+	var post models.Post
+	if err := db.Preload("Media").First(&post, id).Error; err != nil {
+		respondFindError(c, err, "Post not found")
+		return
+	}
 
-    // TODO: Update post fields
-    // Update only the fields that are allowed to be updated
+	var input PostInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, utils.HTTPError{
+			Code:    http.StatusBadRequest,
+			Message: err.Error(),
+		})
+		return
+	}
 
-    // TODO: Save updates to database
-    // 1. Start transaction
-    
-    // 2. Save the updated post
+	post.Title = input.Title
+	post.Content = input.Content
+	post.Author = input.Author
 
-    // 3. Commit transaction
+	if !execInTx(c, db, func(tx *gorm.DB) error {
+		if err := tx.Save(&post).Error; err != nil {
+			return err
+		}
+		if input.Media != nil {
+			return tx.Model(&post).Association("Media").Replace(toMediaModels(input.Media))
+		}
+		return nil
+	}) {
+		return
+	}
 
-    // 4. Return updated post
+	c.JSON(http.StatusOK, post)
 }
 
-// DeletePost deletes a post
+// DeletePost deletes a post.
+// @Summary Delete a post
+// @Description Delete a blog post and its media associations by ID
+// @Tags posts
+// @Produce json
+// @Param id path int true "Post ID"
+// @Success 200 {object} utils.MessageResponse
+// @Failure 400 {object} utils.HTTPError
+// @Failure 404 {object} utils.HTTPError
+// @Failure 500 {object} utils.HTTPError
+// @Router /posts/{id} [delete]
 func DeletePost(c *gin.Context) {
-    // TODO: Get database connection
-    // Get database instance from Gin context
-    
-    // TODO: Parse and validate ID
-    // Get ID from URL parameter
-	 // Example: /api/posts/123
+	db := c.MustGet("db").(*gorm.DB)
 
-    // TODO: Check if post exists
-    // Find existing post
+	id, ok := parseIDParam(c)
+	if !ok {
+		return
+	}
 
-    // TODO: Delete post from database
-    // 1. Start transaction
-    
-    // 2. Delete the post
-    // Note: Consider if you want soft delete (recommended) or hard delete
+	var post models.Post
+	if err := db.First(&post, id).Error; err != nil {
+		respondFindError(c, err, "Post not found")
+		return
+	}
 
-    // 3. Commit transaction
+	if !execInTx(c, db, func(tx *gorm.DB) error {
+		return tx.Select("Media").Delete(&post).Error
+	}) {
+		return
+	}
 
-    // 4. Return success message
+	c.JSON(http.StatusOK, utils.MessageResponse{Message: "Post deleted"})
 }

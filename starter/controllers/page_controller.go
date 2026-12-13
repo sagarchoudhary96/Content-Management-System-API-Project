@@ -1,85 +1,175 @@
 package controllers
 
 import (
+	"cms-backend/models"
+	"cms-backend/utils"
+	"net/http"
+
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-// TODO: Import required packages:
-// - models package for Page struct
-// - utils package for error handling
-// - net/http for status codes
-// - strconv for string to uint conversion
-// - gin-gonic/gin for web framework
-// - gorm.io/gorm for database operations
-
-// GetPages retrieves all pages
+// GetPages retrieves all pages.
+// @Summary List all pages
+// @Description Retrieve all CMS pages
+// @Tags pages
+// @Produce json
+// @Success 200 {array} models.Page
+// @Failure 500 {object} utils.HTTPError
+// @Router /pages [get]
 func GetPages(c *gin.Context) {
-    // TODO: Get database instance from context
+	db := c.MustGet("db").(*gorm.DB)
 
-    // TODO: Declare pages slice variable
+	var pages []models.Page
+	if err := db.Find(&pages).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, utils.HTTPError{
+			Code:    http.StatusInternalServerError,
+			Message: err.Error(),
+		})
+		return
+	}
 
-    // TODO: Query all pages from database
-
-    // TODO: Handle potential database errors
-
-    // TODO: Return success response with pages
+	c.JSON(http.StatusOK, pages)
 }
 
-// GetPage retrieves a specific page by ID
+// GetPage retrieves a specific page by ID.
+// @Summary Get a page by ID
+// @Description Retrieve a single CMS page by its ID
+// @Tags pages
+// @Produce json
+// @Param id path int true "Page ID"
+// @Success 200 {object} models.Page
+// @Failure 400 {object} utils.HTTPError
+// @Failure 404 {object} utils.HTTPError
+// @Failure 500 {object} utils.HTTPError
+// @Router /pages/{id} [get]
 func GetPage(c *gin.Context) {
-    // TODO: Get database instance from context
-    
-    // TODO: Get ID parameter and convert to uint
-    
-    // TODO: Declare page variable
-    
-    // TODO: Query page from database
-    
-    // TODO: Handle potential database errors
-    
-    // TODO: Return success response with page
+	db := c.MustGet("db").(*gorm.DB)
+
+	id, ok := parseIDParam(c)
+	if !ok {
+		return
+	}
+
+	var page models.Page
+	if err := db.First(&page, id).Error; err != nil {
+		respondFindError(c, err, "Page not found")
+		return
+	}
+
+	c.JSON(http.StatusOK, page)
 }
-// CreatePage creates a new page
+
+// CreatePage creates a new page.
+// @Summary Create a new page
+// @Description Create a new CMS page with title and content
+// @Tags pages
+// @Accept json
+// @Produce json
+// @Param page body models.Page true "Page payload"
+// @Success 201 {object} models.Page
+// @Failure 400 {object} utils.HTTPError
+// @Failure 500 {object} utils.HTTPError
+// @Router /pages [post]
 func CreatePage(c *gin.Context) {
-	// TODO: Get database instance from context
+	db := c.MustGet("db").(*gorm.DB)
 
-	// TODO: Declare page variable
+	var page models.Page
+	if err := c.ShouldBindJSON(&page); err != nil {
+		c.JSON(http.StatusBadRequest, utils.HTTPError{
+			Code:    http.StatusBadRequest,
+			Message: err.Error(),
+		})
+		return
+	}
 
-    // TODO: Bind JSON request body:
+	if !execInTx(c, db, func(tx *gorm.DB) error {
+		return tx.Create(&page).Error
+	}) {
+		return
+	}
 
-    // TODO: Start transaction:
-    
-    // TODO: Create page in database:
-    
-    // TODO: Commit transaction and return response:
+	c.JSON(http.StatusCreated, page)
 }
 
-// UpdatePage updates an existing page by ID
+// UpdatePage updates an existing page by ID.
+// @Summary Update a page
+// @Description Update an existing CMS page by ID
+// @Tags pages
+// @Accept json
+// @Produce json
+// @Param id path int true "Page ID"
+// @Param page body models.Page true "Updated page payload"
+// @Success 200 {object} models.Page
+// @Failure 400 {object} utils.HTTPError
+// @Failure 404 {object} utils.HTTPError
+// @Failure 500 {object} utils.HTTPError
+// @Router /pages/{id} [put]
 func UpdatePage(c *gin.Context) {
-    // TODO: Get database instance from context
-    
-    // TODO: Convert string ID to uint:
-    
-    // TODO: Find existing page:
+	db := c.MustGet("db").(*gorm.DB)
 
-    // TODO: Bind JSON update data:
+	id, ok := parseIDParam(c)
+	if !ok {
+		return
+	}
 
-    // TODO: Update page fields:
+	var page models.Page
+	if err := db.First(&page, id).Error; err != nil {
+		respondFindError(c, err, "Page not found")
+		return
+	}
 
-    // TODO: Start transaction and save:
+	var input models.Page
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, utils.HTTPError{
+			Code:    http.StatusBadRequest,
+			Message: err.Error(),
+		})
+		return
+	}
 
-    // TODO: Return success response:
+	page.Title = input.Title
+	page.Content = input.Content
+
+	if !execInTx(c, db, func(tx *gorm.DB) error {
+		return tx.Save(&page).Error
+	}) {
+		return
+	}
+
+	c.JSON(http.StatusOK, page)
 }
 
-// DeletePage deletes a page by ID
+// DeletePage deletes a page by ID.
+// @Summary Delete a page
+// @Description Delete a CMS page by ID
+// @Tags pages
+// @Produce json
+// @Param id path int true "Page ID"
+// @Success 200 {object} utils.MessageResponse
+// @Failure 400 {object} utils.HTTPError
+// @Failure 404 {object} utils.HTTPError
+// @Failure 500 {object} utils.HTTPError
+// @Router /pages/{id} [delete]
 func DeletePage(c *gin.Context) {
-	// TODO: Get database instance from context
-    
-    // TODO: Convert string ID to uint:
+	db := c.MustGet("db").(*gorm.DB)
 
-    // TODO: Check if page exists:
+	id, ok := parseIDParam(c)
+	if !ok {
+		return
+	}
 
-    // TODO: Start transaction and delete:
+	var page models.Page
+	if err := db.First(&page, id).Error; err != nil {
+		respondFindError(c, err, "Page not found")
+		return
+	}
 
-    // TODO: Return success response:
+	if !execInTx(c, db, func(tx *gorm.DB) error {
+		return tx.Delete(&page).Error
+	}) {
+		return
+	}
+
+	c.JSON(http.StatusOK, utils.MessageResponse{Message: "Page deleted"})
 }
